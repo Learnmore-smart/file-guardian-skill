@@ -1,6 +1,6 @@
 # File Guardian
 
-A SOLO Skill that forces AI to write documentation before writing code. Replaces vague Plans with file-level constraints, eliminates AI hallucination through `.ai/` mirrored documentation.
+A SOLO Skill that forces AI to **read and write** file-level `.ai/` mirrors. Documentation-first coding *plus* **cross-session agent memory** so resume work does not start from zero.
 
 ---
 
@@ -11,9 +11,10 @@ A SOLO Skill that forces AI to write documentation before writing code. Replaces
 | AI breaks global styles when editing a Button | Plan only says "page has a button", doesn't constrain Button.tsx | **File-level doc** forces AI to read `.ai/src/components/Button.md`, knows it depends on theme.css |
 | AI "fixes a bug" with hallucinated code | Plan was written at project start, AI ignores it during bug fixes | **HARD-GATE** forces documenting bug cause and fix plan before touching code |
 | 3 months later, no idea why AI wrote code that way | Plan buried deep in folders, impossible to find | **Mirrored structure** — code path = doc path, always in sync |
+| New session / resume agent forgets prior work | Chat is gone; only code remains | **Mandatory READ** of `PROJECT_CONTEXT` + file mirrors; **Open Threads** for unfinished plans |
+| `.ai/` becomes a write-only dump nobody uses | Agents only append logs | **Read-to-act + write-for-next-reader** rules; dense Decisions, not diaries |
 
-**Plan is "upfront design". File Guardian is "continuous constraint".**
-
+**Plan is "upfront design". File Guardian is "continuous constraint + agent memory".**
 ---
 
 ## File Guardian vs Plan/Spec
@@ -25,11 +26,22 @@ A SOLO Skill that forces AI to write documentation before writing code. Replaces
 | **Enforcement** | "Please refer to design doc" (ignorable) | **HARD-GATE** — AI cannot modify code without reading doc first |
 | **Sync** | Written once at project start, never updated | **Forced sync** — doc must be updated before code changes |
 | **Lifecycle** | Project kickoff only | **Full lifecycle** — enforced on every single change |
+| **Memory** | None across sessions | **`.ai/` is the handoff** — resume reads Open Threads + Decisions first |
+
+---
+
+## Dual Purpose of `.ai/`
+
+| Mode | Job |
+|------|-----|
+| **READ** | Current agent reconstructs constraints, past decisions, open work |
+| **WRITE** | Leave a handoff the *next* agent can act on (not a tool-call diary) |
+
+If agents only write and never read, the folder is pure waste.
 
 ---
 
 ## Doc Location: `.ai/` Directory
-
 ```
 Code:                            AI Docs:
 src/                             .ai/src/
@@ -155,8 +167,11 @@ Detailed feature description
 - Internal: ./path/to/file — why
 - External: package-name — why
 
+## Open Threads / Resume Context
+- Status / Intent / Next steps (empty when idle; primary input when resuming)
+
 ## Agent Decisions / Thoughts
-- **{DATE} {AUTHOR}:** Record non-obvious reasoning, trade-offs, design choices, or mental models here to help future agents build upon this work without losing context.
+- **{DATE} {AUTHOR}:** Durable *why* / trade-offs / rejected alternatives (not a play-by-play)
 
 ## Important Notes / NEVER Change
 - Critical constraint 1
@@ -166,25 +181,28 @@ Detailed feature description
 | Date | Bug | Cause | Fix |
 
 ## Change History
-| Date | Change | Author |
+| Date | Change | Author |   ← one line per meaningful ship
 ```
+
+`PROJECT_CONTEXT.md` also has **Current Work** for project-level resume orientation.
 
 ---
 
 ## Core Principle
 
-**NO DOC → NO WORK**
+**NO DOC → NO WORK**  
+**NO READ → NO CODE** (when a mirror already exists)
 
-1. Check `.ai/` exists? → Create if not
-2. Check file's `.md` exists? → Create FIRST if not
-3. Read the doc
-4. Update doc with planned changes
-5. Get user confirmation
-6. Modify code
-7. Sync doc
+1. Resume / multi-file? → Read `PROJECT_CONTEXT.md` first  
+2. Check `.ai/` exists? → Create if not  
+3. Check file's `.md` exists? → Create FIRST if not  
+4. **Read the doc and apply constraints / open threads**  
+5. Update doc with planned changes  
+6. Get user confirmation  
+7. Modify code  
+8. Sync doc (clear or rewrite Open Threads; write for the next reader)
 
 **No exceptions.**
-
 ---
 
 ## File Structure
@@ -230,15 +248,27 @@ You: Confirm
 AI: [Fix, verify, sync doc]
 ```
 
+**Resume (memory path)**:
+```
+You: continue the overnight stuck-receipt work
+
+AI:
+[Reads .ai/PROJECT_CONTEXT.md → Current Work]
+[Reads .ai/src/lib/receiptWorkflow.md → Open Threads + Decisions]
+"From .ai/: BACKGROUND_STALE_MS already lowered to 3 min; next was expand enqueue for mid-flight statuses.
+Continuing that plan rather than redesigning..."
+```
+
 ---
 
 ## Roadmap
 
+- [x] Resume / read-to-act path so `.ai/` is used as agent memory
+- [x] Open Threads section for mid-task handoff
 - [ ] Auto-sync detection (warn when code changes without doc update)
 - [ ] More languages (Python, Go, Rust)
 - [ ] Doc change diff display
 - [ ] VSCode extension
-
 ---
 
 ## License
@@ -251,7 +281,7 @@ MIT
 
 # File Guardian（中文文档）
 
-强制 AI 写代码前先写文档的 SOLO Skill。用文件级约束替代模糊的 Plan，通过 `.ai/` 镜像文档彻底解决 AI 幻觉问题。
+强制 AI **先读后写** 文件级 `.ai/` 镜像的 SOLO Skill。文档优先写代码，并把 `.ai/` 当作 **跨会话 Agent 记忆**，避免 resume 时从零开始。
 
 ---
 
@@ -262,9 +292,10 @@ MIT
 | 让 AI 改个 Button 组件，结果把全局样式搞崩了 | Plan 只描述"页面有按钮"，不约束 Button.tsx 具体怎么写 | **文件级文档**强制 AI 读 `.ai/src/components/Button.md`，知道它依赖 theme.css |
 | AI 说"修复了 bug"，其实是幻觉编答案 | Plan 是项目初期写的，修 bug 时 AI 不会去看 | **HARD-GATE**强制修 bug 前先写修复方案到文档 |
 | 三个月后看代码，不知道 AI 为什么这么写 | Plan 埋在文件夹深处，找不到了 | **镜像结构**，代码在哪文档就在哪，永远同步 |
+| 新会话 / resume 忘了上次做到哪 | 聊天记录没了，只剩代码 | **强制先读** `PROJECT_CONTEXT` + 文件镜像；**Open Threads** 记未完成计划 |
+| `.ai/` 变成只写不用的流水账 | Agent 只会追加日志 | **读了再干活 + 写给下一个读者**；Decision 要短，不要日记 |
 
-**Plan 是"事前设计"，File Guardian 是"持续约束"。**
-
+**Plan 是"事前设计"，File Guardian 是"持续约束 + Agent 记忆"。**
 ---
 
 ## 核心区别：File Guardian vs Plan/Spec
@@ -276,11 +307,22 @@ MIT
 | **强制力** | "请参考设计文档"（可忽略） | **HARD-GATE** — 强制 AI 先读文档，不读不能改 |
 | **同步** | 项目初期写一次，后期不同步 | **强制同步** — 改代码前必须先更新文档 |
 | **适用阶段** | 项目启动期 | **全生命周期** — 每次修改都生效 |
+| **记忆** | 跨会话无记忆 | **`.ai/` 即交接** — resume 先读 Open Threads + Decisions |
+
+---
+
+## `.ai/` 的双重用途
+
+| 模式 | 作用 |
+|------|------|
+| **读** | 当前 Agent 恢复约束、历史决策、未完成工作 |
+| **写** | 给 *下一个* Agent 留下可执行交接（不是工具调用日记） |
+
+只写不读 = 纯浪费。
 
 ---
 
 ## 文档位置：`.ai/` 目录
-
 ```
 代码：src/components/Button.tsx
 文档：.ai/src/components/Button.md
@@ -397,8 +439,11 @@ AI：先创建 .ai/PriceCalculator.md（设计文档）→ 你确认 → 写代�
 - Internal: ./path/to/file — why
 - External: package-name — why
 
+## Open Threads / Resume Context
+- Status / Intent / Next steps（空闲时留空；resume 时优先读这里）
+
 ## Agent Decisions / Thoughts
-- **{DATE} {AUTHOR}:** 记录此处非显然的设计推导、权衡取舍、架构决策或心智模型，帮助未来的 AI Agent 理解上下文并在此基础上构建。
+- **{DATE} {AUTHOR}:** 耐用的 *为什么* / 权衡 / 被否方案（不是逐步操作日志）
 
 ## Important Notes / NEVER Change
 - 关键约束1
@@ -408,25 +453,28 @@ AI：先创建 .ai/PriceCalculator.md（设计文档）→ 你确认 → 写代�
 | Date | Bug | Cause | Fix |
 
 ## Change History
-| Date | Change | Author |
+| Date | Change | Author |   ← 每次有意义的改动一行即可
 ```
+
+`PROJECT_CONTEXT.md` 另有 **Current Work**，用于项目级 resume 定向。
 
 ---
 
 ## 核心原则
 
-**NO DOC → NO WORK**
+**NO DOC → NO WORK**  
+**NO READ → NO CODE**（已有镜像时）
 
-1. 检查 `.ai/` 存在？不存在则创建
-2. 检查文件对应的 `.md` 存在？不存在则先创建
-3. 读取文档
-4. 更新文档（记录计划变更）
-5. 用户确认
-6. 修改代码
-7. 同步文档
+1. Resume / 多文件？→ 先读 `PROJECT_CONTEXT.md`  
+2. 检查 `.ai/` 存在？不存在则创建  
+3. 检查文件对应的 `.md` 存在？不存在则先创建  
+4. **完整读文档，应用约束 / Open Threads**  
+5. 更新文档（计划变更）  
+6. 用户确认  
+7. 修改代码  
+8. 同步文档（清理或改写 Open Threads；写给下一个读者）
 
 **没有任何例外。**
-
 ---
 
 ## 文件结构
@@ -476,6 +524,8 @@ AI：[修复，验证，同步文档]
 
 ## 后续优化
 
+- [x] Resume / 先读后写，把 `.ai/` 真正当成 Agent 记忆
+- [x] Open Threads 支持中断任务交接
 - [ ] 文档自动同步检测（代码改了提醒更新文档）
 - [ ] 支持更多语言（Python、Go、Rust）
 - [ ] 文档变更 diff 展示

@@ -1,27 +1,41 @@
 ---
 name: file-guardian
 description: >
-  ALWAYS ACTIVE for any codebase. CRITICAL RULE: Before ANY code work, 
-  AI MUST ensure .ai/ mirror exists and is up-to-date. If .ai/ missing → create it.
-  If .ai/{file}.md missing → create it FIRST. Documentation must be updated BEFORE code 
-  is touched. For bug fixes, AI MUST document the bug and fix plan in .ai/ FIRST, 
-  get user confirmation, THEN fix code. This prevents hallucination by enforcing 
-  documentation-first workflow.
+  ALWAYS ACTIVE for any codebase. Use when starting code work, resuming a task,
+  continuing after a session break, or modifying any file. CRITICAL: .ai/ is agent
+  memory — READ mirror docs before coding (especially on resume); write docs so the
+  NEXT agent can continue. Missing .ai/ or file doc → create first. Bug fixes:
+  document plan in .ai/ before code.
 ---
 
-# File Guardian — Documentation-First Guardian
+# File Guardian — Agent Memory + Documentation-First
+
+## Why `.ai/` Exists (Not Just Logging)
+
+`.ai/` is **not** a write-only changelog. It is **shared memory across agents and sessions**.
+
+| Mode | Who | What |
+|------|-----|------|
+| **READ** | Current agent | Reconstruct past intent, constraints, failed approaches, open threads |
+| **WRITE** | Current agent | Leave a handoff the *next* agent (or you tomorrow) can act on |
+
+**If you only write and never read, the folder is pure waste.** Every session that touches a file must **consume** its mirror first, then leave a better handoff.
+
+---
 
 ## The Absolute Rule
 
-**📋 NO DOC → NO WORK**
+**📋 NO DOC → NO WORK**  
+**📖 NO READ → NO CODE** (when a mirror already exists)
 
 Before touching ANY code:
 1. Check `.ai/` exists (create if not)
 2. Check file-specific doc exists (create if not)
-3. Read doc
-4. Update doc with planned changes
-5. Get user confirmation
+3. **READ the doc and apply its context** (decisions, NEVER-change, bugs, open threads)
+4. Update doc with planned changes / open threads
+5. Get user confirmation (unless user already authorized execution this turn)
 6. NOW touch code
+7. Sync doc to final state (write for the next reader)
 
 ---
 
@@ -41,12 +55,10 @@ src/                            .ai/src/
         ├── Calculator.tsx →          ├── Calculator.md
         └── utils.ts       →          └── utils.md
 
-.ai/PROJECT_CONTEXT.md          (全局项目上下文)
+.ai/PROJECT_CONTEXT.md          (global orientation + current work)
 ```
 
 **Rule**: Replace extension with `.md`, preserve full path.
-
-**Why `.ai/`**: Hidden directory, unique name, won't conflict with `docs/`.
 
 ---
 
@@ -54,7 +66,16 @@ src/                            .ai/src/
 
 <HARD-GATE>
 
-### For ANY code operation (create, modify, delete, fix bug, refactor):
+### For ANY code operation (create, modify, delete, fix bug, refactor, **resume**):
+
+**STEP 0: Session / task orientation (resume & multi-file work)**
+```
+On new session, "continue", "resume", or work spanning multiple prior changes:
+1. Read .ai/PROJECT_CONTEXT.md first (Architecture, Current Work, NEVER Change)
+2. Identify which files the task will touch
+3. Read EACH of those .ai/{path}/{file}.md BEFORE reading or editing code
+```
+Skip STEP 0 only for a brand-new single-file create when no prior docs exist.
 
 **STEP 1: Ensure .ai/ infrastructure**
 ```
@@ -73,37 +94,81 @@ if doc file does NOT exist:
   → Create it FIRST (before ANY code work)
   → Fill with template
   → Document current state (if existing file) or planned design (if new)
-  → Present to user
 ```
 
-**STEP 3: Read and understand**
-- Read the doc completely
-- Note Purpose, Constraints, Dependencies
-- Note "NEVER Change" items
-- Read the **Agent Decisions / Thoughts**, **Bug Fixes**, and **Change History** sections to reconstruct the mental models, intentions, and historical context of previous agents. Do not proceed blindly without this context.
+**STEP 3: READ and extract actionable context (MANDATORY)**
 
-**STEP 4: Update doc with plan**
-- Document WHAT you're about to do and WHY.
-- Record any new design decisions, trade-offs, or logic choices under **Agent Decisions / Thoughts** to pass your reasoning down to future agents.
-- For bug fixes: document bug cause, fix strategy, and potential regression risks based on historical context.
-- Add to Change History.
+Do not "glance and ignore." Extract and use:
+
+| Section | Extract | Use for |
+|---------|---------|---------|
+| Purpose / What It Does | Role of the file | Avoid wrong-layer changes |
+| NEVER Change / Important Notes | Hard constraints | Do not violate |
+| Agent Decisions / Thoughts | Why it was built this way; rejected alternatives | Don't re-litigate settled choices; avoid known dead ends |
+| Bug Fixes | Past failures | Don't reintroduce fixed bugs |
+| Change History | Recent trajectory | Know what just landed |
+| **Open Threads / Resume Context** | Unfinished plan, next steps, blockers | **Primary input when resuming** |
+
+After reading, you should be able to answer:
+- What must not change?
+- What did previous agents already try or decide?
+- Is there an unfinished plan I should continue rather than redesign?
+
+**Reading code without the mirror is incomplete context.** Prefer: mirror → then code.
+
+**STEP 4: Update doc with plan (write for the next agent)**
+- Document WHAT you're about to do and WHY (one clear intent, not a diary).
+- Put durable reasoning under **Agent Decisions / Thoughts** (trade-offs, "why not X").
+- Put unfinished work under **Open Threads / Resume Context** (so resume works even if chat is gone).
+- For bug fixes: cause, fix strategy, regression risks.
+- One short row in Change History after you're done (not a novel).
 
 **STEP 5: Present to user and get confirmation**
 ```
-"I'm about to [action] [file]. Here's the updated documentation: [summary]
-
-Confirm to proceed?"
+"I'm about to [action] [file]. Context from .ai/: [1–3 bullets of constraints/prior decisions].
+Plan: [summary]. Confirm to proceed?"
 ```
+If the user already ordered full execution this turn, still update the doc before code; confirmation may be treated as satisfied.
 
 **STEP 6: Execute code work**
 
-**STEP 7: Sync docs**
-- Update doc to match final code
-- Update Change History
+**STEP 7: Sync docs (handoff quality)**
+- Match final code
+- Clear or rewrite **Open Threads** (done → remove; partial → leave next steps)
+- Update **PROJECT_CONTEXT.md → Current Work** when the change is project-visible
+- Prefer durable "why" over "I edited line 40"
 
 **NO EXCEPTIONS. EVER.**
 
 </HARD-GATE>
+
+---
+
+## Write for Readers (Anti-Waste)
+
+Bad `.ai/` docs are **append-only noise**. Good ones are **dense handoffs**.
+
+### Do write
+- Constraints the next agent will violate if they only read code
+- Non-obvious decisions and rejected approaches ("Tried X; failed because Y")
+- Open threads: exact next steps if interrupted mid-task
+- Bug root causes that are not obvious from the fix alone
+
+### Do not write
+- Duplicate plan+implement pairs that restate the same change twice
+- Play-by-play of every tool call or "I read the file"
+- Restating the Public API table in Agent Decisions
+- Long Change History when a one-line summary + one Decision bullet is enough
+
+### Agent Decisions vs Change History vs Open Threads
+
+| Section | Purpose | Keep |
+|---------|---------|------|
+| **Agent Decisions** | Durable *why* / trade-offs | Forever (prune only if obsolete) |
+| **Change History** | Chronology of *what* shipped | One line per meaningful change |
+| **Open Threads** | *What to do next* if work continues | Always current; clear when done |
+
+**Rule of thumb:** If a future agent wouldn't change their code after reading a bullet, delete the bullet.
 
 ---
 
@@ -113,7 +178,6 @@ Confirm to proceed?"
 
 **Use when**: Large codebase, or don't want to process all files at once
 
-**How it works**:
 ```
 User: 帮我改 Button.tsx
     ↓
@@ -122,15 +186,14 @@ AI: 检查 .ai/ 存在？
     ↓
 AI: 检查 .ai/src/components/Button.md 存在？
     ↓ NO → 只创建 Button.md（不碰其他文件）
+    ↓ YES → 完整阅读 Button.md，提取约束与 Open Threads
     ↓
 AI: 继续正常流程
 ```
 
-**Result**: 用哪个文件，就给哪个文件创建文档。未使用的文件无文档开销。
+**Result**: 用哪个文件，就给哪个文件创建/读取文档。
 
 ### Mode 2: Full Initialization — User Triggered
-
-**Use when**: You want to create docs for ALL files at once
 
 **Trigger phrases**:
 - "给我初始化所有 AI 文档"
@@ -140,213 +203,65 @@ AI: 继续正常流程
 - "初始化所有文档"
 - "批量创建 AI 文档"
 
-**How it works**:
-```
-User: 给我初始化所有 AI 文档
-
-AI:
-"我将为整个项目创建 .ai/ 文档镜像。
-
-Detected:
-- Total code files: ~500
-- Estimated Token usage: High (analyzing each file and generating docs)
-- Estimated time: May take several minutes
-
-I'll process in batches (20 files per batch) to avoid timeout.
-
-Confirm full initialization?"
-
-User: 确认
-
-AI:
-"[Batch 1/25] Creating .ai/src/components/*.md... ✓
-[Batch 2/25] Creating .ai/src/utils/*.md... ✓
-...
-[Batch 25/25] Creating complete ✓
-
-All done!
-- Created: 500 .md docs
-- Location: .ai/ directory (mirrors code structure)
-- You can now view AI docs for any file"
-```
-
-**Batch Processing for Large Projects**:
-```
-For 200k lines (~5000 files):
-- Batch size: 20 files
-- Delay between batches: 2 seconds
-- Progress: Show batch number and current directory
-- On timeout: Resume from last completed batch
-```
+Process in batches (e.g. 20 files). On timeout, resume from last completed batch.
 
 ---
 
 ## Critical Scenarios
 
-### Scenario 1: New Feature (No Doc Exists) — MOST COMMON
+### Scenario 0: Resume / Continue / New Session — THE MEMORY USE CASE
+
+```
+User: continue the receipt resume work
+  OR: new session, "pick up where we left off on dashboard performance"
+  OR: agent resumes a multi-step task after a break
+
+AI MUST:
+1. Read .ai/PROJECT_CONTEXT.md → Current Work, Architecture, NEVER Change
+2. List candidate files from Current Work + user message
+3. Read each .ai/.../{file}.md fully
+4. Prefer Open Threads / last Agent Decisions over inventing a new design
+5. State aloud: "From .ai/: [prior decision] / [open thread] / [constraint]. Continuing with..."
+6. Only then read code and implement
+```
+
+**Anti-pattern (FORBIDDEN):**
+- Jumping into code because "the chat already explained it"
+- Redesigning from scratch when Open Threads already has a plan
+- Treating Change History as optional flavor text
+
+**If Open Threads is empty but Change History is rich:** synthesize the last intent from recent history + Decisions, then continue.
+
+### Scenario 1: New Feature (No Doc Exists)
 
 ```
 User: 帮我做个价格计算器
 
 AI:
-"我来帮你做价格计算器。按照文档优先原则，我需要先创建设计文档。
-
-[检查 .ai/ 存在，创建 .ai/src/components/PriceCalculator.md]
-
-📄 **Design Doc: .ai/src/components/PriceCalculator.md**
-
-# PriceCalculator
-
-## Purpose（一句话人话）
-这个是价格计算器，用户输入数量和单价，自动计算总价并显示折扣。
-
-## What It Does
-- 接收数量和单价输入
-- 实时计算总价
-- 应用折扣规则
-
-## Public API
-| Name | Type | Description |
-|------|------|-------------|
-| PriceCalculator | Component | 主组件 |
-
-## Props
-| Name | Type | Required | Description |
-|------|------|----------|-------------|
-| basePrice | number | Yes | 基础单价 |
-
-## Dependencies
-- Internal: src/utils/formatCurrency.ts
-
----
-
-**Does this design match your expectation? Need any changes?**
-
-User: 可以，但加上 quantity 参数
-
-AI: 
-"好的，我更新文档 [更新 Props 表格]
-现在实现代码 [创建 PriceCalculator.tsx]
-完成！文档和代码已同步。"
+- Create .ai/.../PriceCalculator.md (design first)
+- Present Purpose + API + constraints
+- Confirm → implement → sync
 ```
 
-### Scenario 2: Bug Fix (Core Requirement)
+### Scenario 2: Bug Fix
 
 ```
 User: Button 点击没反应，修一下
 
 AI:
-"我来修复 Button 的点击问题。按照文档优先原则，我需要先分析并记录修复方案。
-
-🔍 **Problem Analysis**
-[Read .ai/src/components/Button.md to understand past agent thoughts, change history, and bug fixes]
-[Read src/components/Button.tsx]
-
-📄 **Bug Fix Documentation Update**
-
-Add to .ai/src/components/Button.md:
-
-## Bug Fix: Click Not Responding
-
-**Discovered**: 2024-01-15
-**Description**: Button click doesn't trigger onClick callback
-**Root Cause**: onClick bound to div instead of button element
-**Fix Strategy**: Move onClick to button element
-**Impact**: Only Button.tsx
-**Test Plan**: Click button, verify callback triggered
-
----
-
-**Confirm this fix plan, then I'll implement.**
-
-User: 可以
-
-AI:
-"[Update docs]
-[Implement fix]
-[Verify]
-Fix complete, docs synced."
+1. Read .ai/src/components/Button.md (past bugs + NEVER Change)
+2. Read code with those constraints in mind
+3. Write bug cause + fix plan into the doc
+4. Confirm → fix → sync Bug Fixes table + clear Open Threads
 ```
-
-**Key**: Bug fix = Document cause and plan → User confirm → Fix → Sync
 
 ### Scenario 3: Batch Operations (>3 files)
 
-```
-User: 帮我创建整个登录流程
-
-AI:
-"我来创建登录流程。Since multiple files involved, I use batch declaration mode:
-
-📋 **Batch Design Doc**
-
-Files involved:
-1. **LoginForm.tsx** - Login form
-   - Purpose: User inputs email and password
-   - Props: onSubmit, loading, error
-   
-2. **useAuth.ts** - Auth hook
-   - Purpose: Manage login state and token
-   - Exports: useAuth, AuthProvider
-   
-3. **authService.ts** - API calls
-   - Purpose: Call backend login API
-   - Exports: login, logout, refreshToken
-
-[Simplified design: Purpose + key API for each file]
-
-**Confirm this overall design, then I'll:**
-1. Create all docs
-2. Show batch confirmation
-3. Implement all code at once
-
-Confirm this design direction?"
-
-User: 可以，但 useAuth 应该叫 useAuthContext
-
-AI:
-"Received, updating design:
-2. **useAuthContext.ts** - Auth hook
-...
-
-Now creating all docs and code."
-[Batch create]
-```
+Batch design summary first; for each existing file, **read its mirror** before batch implement. One Open Thread can live in PROJECT_CONTEXT.Current Work for the multi-file effort.
 
 ### Scenario 4: Delete/Rename
 
-**Delete**:
-```
-User: 删除 Button 组件
-
-AI:
-"Confirm delete Button component?
-
-⚠️ This will delete BOTH:
-- src/components/Button.tsx
-- .ai/src/components/Button.md
-
-Confirm delete both files?"
-
-User: 确认
-AI: [Delete both files]
-```
-
-**Rename**:
-```
-User: 把 Button 改成 PrimaryButton
-
-AI:
-"Confirm rename?
-
-Will execute:
-- src/components/Button.tsx → PrimaryButton.tsx
-- .ai/src/components/Button.md → PrimaryButton.md
-- Update all import Button files
-- Update doc references
-
-Confirm?"
-```
+Always move/delete the `.ai/` twin with the code file. Update references in other docs if known.
 
 ---
 
@@ -357,30 +272,29 @@ digraph file_guardian {
   rankdir=TB;
   node [shape=box, fontname=sans-serif];
 
-  start [label="AI wants to modify/create file" shape=oval];
+  start [label="AI starts or resumes work" shape=oval];
+  orient [label="Read PROJECT_CONTEXT\n(if resume / multi-file)"];
   detect [label="Check .ai/ exists?"];
-  no_ai [label="Create .ai/ + PROJECT_CONTEXT.md"];
-  is_full [label="User requested\nfull init?"];
-  batch [label="Batch process\nall files"];
+  no_ai [label="Create .ai/ +\nPROJECT_CONTEXT.md"];
   has_doc [label="Check .ai/{file}.md\nexists?"];
-  create_doc [label="Create doc FIRST\n(before any code)"];
-  read_doc [label="Read .ai/{file}.md"];
-  update_doc [label="Update doc with\nplanned changes"];
+  create_doc [label="Create doc FIRST"];
+  read_doc [label="READ doc → extract\nconstraints, decisions,\nopen threads"];
+  apply [label="Apply context\n(do not redesign settled choices)"];
+  update_doc [label="Update plan +\nOpen Threads"];
   present [label="Present to user\nGet confirmation"];
   execute [label="Execute code work"];
-  sync [label="Sync docs\nwith final code"];
+  sync [label="Sync docs + handoff\n(clear/update Open Threads)"];
 
-  start -> detect;
+  start -> orient;
+  orient -> detect;
   detect -> no_ai [label="No"];
-  no_ai -> is_full;
-  detect -> is_full [label="Yes"];
-  is_full -> batch [label="Yes"];
-  is_full -> has_doc [label="No"];
-  batch -> sync;
+  detect -> has_doc [label="Yes"];
+  no_ai -> has_doc;
   has_doc -> create_doc [label="No"];
   has_doc -> read_doc [label="Yes"];
   create_doc -> update_doc;
-  read_doc -> update_doc;
+  read_doc -> apply;
+  apply -> update_doc;
   update_doc -> present;
   present -> execute [label="Confirmed"];
   present -> update_doc [label="Changes\nrequested"];
@@ -401,8 +315,7 @@ digraph file_guardian {
 
 ## Purpose（一句话人话）
 
-{用人类语言描述，例如：
-"这个是价格计算器，用户输入数量和单价，自动计算总价"}
+{用人类语言描述}
 
 ## What It Does
 
@@ -425,14 +338,22 @@ digraph file_guardian {
 - **Internal:** `{./path/to/file}` — {why}
 - **External:** `{package}` — {why}
 
+## Open Threads / Resume Context
+
+{Empty when idle. When work is in progress or interrupted, write enough that a NEW agent can continue with no chat history:}
+
+- **Status:** in_progress | blocked | ready_for_next
+- **Intent:** {what we are trying to finish}
+- **Next steps:** 1) ... 2) ...
+- **Blockers / notes:** {optional}
+
 ## Agent Decisions / Thoughts
 
-- **{DATE} {AUTHOR}:** {Record non-obvious reasoning, trade-offs, design choices, or mental models here to help future agents build upon this work without losing context.}
+- **{DATE} {AUTHOR}:** {Durable why / trade-off / rejected alternative — not a play-by-play}
 
 ## Important Notes / NEVER Change
 
-- {约束1}
-- {约束2}
+- {约束}
 
 ## Bug Fixes
 
@@ -444,24 +365,63 @@ digraph file_guardian {
 
 | Date | Change | Author |
 |------|--------|--------|
-| {DATE} | Created | {who} |
+| {DATE} | {one-line what shipped} | {who} |
 ```
+
+### PROJECT_CONTEXT.md — always keep Current Work fresh
+
+```markdown
+## Current Work
+- {DATE}: {active initiative or last meaningful project-level change}
+- Open: {optional multi-file resume pointer}
+```
+
+New/resumed agents read this first to know where the project is pointed.
 
 ---
 
 ## Edge Cases (Blue Team Fixes)
 
-See [rules/edge-cases.md](./rules/edge-cases.md) for detailed handling of:
+See [rules/edge-cases.md](./rules/edge-cases.md) for:
 
-1. **Missing .ai/** → Auto-create
-2. **Batch operations** → Batch declaration mode
-3. **Delete/Rename** → Sync both files
-4. **Bug fixes** → Document cause + fix plan first
-5. **Circular deps** → Depth limit 5
-6. **User rejection** → Iterate and re-confirm
-7. **External edits** → Warn on sync issues
-8. **Large projects** → Lazy loading (on-demand docs)
-9. **File boundaries** → Clear include/exclude list
+1. Missing `.ai/` → Auto-create  
+2. Batch operations → Batch declaration  
+3. Delete/Rename → Sync both files  
+4. Bug fixes → Document first  
+5. Circular deps → Depth limit 5  
+6. User rejection → Iterate  
+7. External edits → Warn on desync  
+8. Large projects → Lazy / progressive docs  
+9. File boundaries → Include/exclude list  
+10. **Resume / empty Open Threads** → Reconstruct from Decisions + History  
+11. **Bloated docs** → Prefer pruning noise over blind append  
+
+---
+
+## Red Flags — You Are Wasting `.ai/`
+
+Stop and fix process if you catch yourself:
+
+- Writing Change History but never opening the doc at task start  
+- "I'll just read the source; docs are probably stale" (then refresh the doc after reading code)  
+- "Chat has context so I can skip the mirror" (chat dies; mirror survives)  
+- Appending another plan/implement essay to Agent Decisions  
+- Leaving Open Threads empty after partial work  
+- Claiming "docs are up to date" without having read them this turn  
+
+**All of these mean: READ the mirror, extract constraints, then code.**
+
+---
+
+## Common Rationalizations
+
+| Excuse | Reality |
+|--------|---------|
+| "Docs are just bureaucracy" | Mirror is the only reliable cross-session memory for this file |
+| "Resume already has the plan in chat" | Next session/agent won't. Open Threads is the plan that persists |
+| "I'll update docs after the fix" | Then you skip constraints and reintroduce fixed bugs |
+| "The file is small, skip the doc" | Small files still have NEVER-change and past decisions |
+| "I'll write a long log so nothing is lost" | Long logs get ignored. Dense Open Threads + Decisions get used |
 
 ---
 
@@ -469,10 +429,12 @@ See [rules/edge-cases.md](./rules/edge-cases.md) for detailed handling of:
 
 | Problem | Solution |
 |---------|----------|
-| AI hallucinates | Doc forces AI to think first |
+| AI hallucinates | Doc forces intent before code |
 | Code drift | Doc-code sync enforced |
-| Bug fixes undocumented | Bug cause must be documented |
-| User sees wrong result | User sees design before code |
+| Bug fixes undocumented | Cause + plan required |
+| **New agent / resume loses context** | **Mandatory READ of PROJECT_CONTEXT + file mirrors** |
+| **`.ai/` becomes write-only waste** | **Read-to-act + write-for-next-reader rules** |
+| User sees wrong result | Design/plan before code |
 | Maintainability | Human-readable constraints |
 
 ---

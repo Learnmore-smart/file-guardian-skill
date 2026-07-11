@@ -260,3 +260,59 @@ Progressive improvement, not one-time scan
 
 **Optional**:
 - Complex config files can have docs if manually added
+
+---
+
+## 10. Resume / Continue / New Session (CRITICAL — MEMORY USE CASE)
+
+**Problem**: Agent starts or resumes work and treats `.ai/` as write-only. Chat context is incomplete or gone. Redesigns from scratch.
+
+**Fix — Read-to-act path**:
+
+```
+Triggers: "continue", "resume", "pick up where we left off", new session on existing feature, multi-step task after break
+
+1. Read .ai/PROJECT_CONTEXT.md (Current Work, Architecture, NEVER Change)
+2. Identify files involved
+3. Read each .ai/{path}/{file}.md BEFORE code
+4. Prefer Open Threads over inventing a new plan
+5. State extracted context briefly, then implement
+```
+
+**If Open Threads empty**:
+```
+Reconstruct intent from:
+- PROJECT_CONTEXT → Current Work
+- recent Change History rows
+- last Agent Decisions bullets
+Then continue (do not ignore the mirror because Open Threads is blank)
+```
+
+**If doc is stale (code newer than doc)**:
+```
+Warn → read latest code → refresh doc Purpose/API/Notes → then plan current task
+Never use staleness as an excuse to skip reading entirely
+```
+
+**Enforcement**: Resuming without reading PROJECT_CONTEXT + target file mirrors is a File Guardian violation.
+
+---
+
+## 11. Bloated / Write-Only Docs (MEDIUM)
+
+**Problem**: Agent Decisions and Change History become long diaries. Future agents stop reading them → memory dies.
+
+**Fix — Density over volume**:
+
+```
+When updating a doc that is already large:
+1. Add at most 1 durable Decision bullet if there is a real trade-off
+2. Add 1 Change History line for what shipped
+3. Put unfinished work ONLY in Open Threads (replace prior open thread for same task)
+4. Optional prune: delete Decision bullets that no longer affect behavior
+5. Never duplicate plan+implement essays for the same change
+```
+
+**Smell test**: Would a future agent change their code after reading this line?  
+- No → don't write it (or delete it)  
+- Yes → keep it short

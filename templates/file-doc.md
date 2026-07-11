@@ -28,9 +28,20 @@
 - **Internal:** `{./path/to/file}` — {why}
 - **External:** `{package}` — {why}
 
+## Open Threads / Resume Context
+
+<!-- Keep empty when idle. Fill when work is mid-flight so a NEW agent can continue without chat history. -->
+
+- **Status:** idle | in_progress | blocked | ready_for_next
+- **Intent:** {what we are trying to finish — omit if idle}
+- **Next steps:** {numbered steps — omit if idle}
+- **Blockers / notes:** {optional}
+
 ## Agent Decisions / Thoughts
 
-- **{DATE} {AUTHOR}:** {Record non-obvious reasoning, trade-offs, design choices, or mental models here to help future agents build upon this work without losing context.}
+<!-- Durable WHY only. Not a play-by-play of every edit. -->
+
+- **{DATE} {AUTHOR}:** {Non-obvious reasoning, trade-offs, rejected alternatives, or mental models for future agents}
 
 ## Usage Example
 
