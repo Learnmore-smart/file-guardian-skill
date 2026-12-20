@@ -273,6 +273,9 @@ Continuing that plan rather than redesigning..."
 
 ## License
 
+This project is licensed under the [MIT + NO ANTHROPIC License (MITNA-1.0)](LICENSE) — MIT-style permissive terms for everyone except Anthropic, PBC, its owned/controlled entities, and Claude pipelines. See [LICENSE](LICENSE) for the full text.
+
+
 MIT
 
 ---
